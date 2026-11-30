@@ -28,8 +28,12 @@ if (isLocal) {
 }
 
 // Middlewares básicos
-app.use(bodyParser.urlencoded({ limit: '50mb', extended: false }));
-app.use(bodyParser.json({ limit: '50mb' }));
+// Los JSON son solo texto: los archivos y el audio van por multer, con sus propios límites. Lo
+// mayor es /medical/summarize, 400.000 caracteres (hasta 1,6 MB en UTF-8). 5 MB deja margen y
+// evita que unas pocas peticiones enormes llenen la memoria al parsearlas.
+const MAX_BODY_SIZE = '5mb';
+app.use(bodyParser.urlencoded({ limit: MAX_BODY_SIZE, extended: false }));
+app.use(bodyParser.json({ limit: MAX_BODY_SIZE }));
 
 
 // API y //rutas
