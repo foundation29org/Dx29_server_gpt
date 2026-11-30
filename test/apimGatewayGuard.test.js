@@ -129,7 +129,7 @@ test('in an Express app it rejects before reading the body', async () => {
   const app = express();
   let parsed = false;
   app.use(createApimGatewayGuard({ secrets: SECRET, track: () => {} }));
-  app.use(bodyParser.json({ limit: '50mb' }));
+  app.use(bodyParser.json({ limit: '5mb' }));
   app.use((req, res, next) => {
     parsed = true;
     next();
