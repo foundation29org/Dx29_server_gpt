@@ -129,7 +129,9 @@ function sanitizeIframeParams(iframeParams) {
   }
 
   const sanitized = {};
-  const validFields = ['centro', 'ambito', 'especialidad', 'turno', 'servicio', 'id_paciente'];
+  // id_paciente no se guarda (17-12-2026): ninguna integración lo usa y es un dato del paciente.
+  // La validación de /diagnose aún lo admite para no dar 400 a quien lo siga mandando.
+  const validFields = ['centro', 'ambito', 'especialidad', 'turno', 'servicio'];
 
   for (const field of validFields) {
     if (iframeParams[field] && typeof iframeParams[field] === 'string') {
