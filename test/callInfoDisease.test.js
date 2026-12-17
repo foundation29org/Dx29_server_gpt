@@ -22,6 +22,7 @@ const state = { aiContent: '', translations: [], translateFails: false, costReco
 
 stubModule('../services/aiUtils', {
   sanitizeInput: (input) => input.trim(),
+  sanitizeIframeParams: (params) => (params && typeof params === 'object' ? params : {}),
   suspiciousContentErrors: () => [],
   callAiWithFailover: async (requestBody) => {
     state.prompts.push(requestBody.messages[0].content);

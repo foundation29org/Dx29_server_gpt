@@ -107,7 +107,7 @@ function buildAzureOpenAIEndpoint(region, model) {
 
 function sanitizeAiData(data) {
   const rawCountryName = typeof data.countryName === 'string' ? data.countryName : '';
-  const sanitizedCountryName = typeof rawCountryName === 'string' ? sanitizeInput(rawCountryName).trim() : '';
+  const sanitizedCountryName = typeof rawCountryName === 'string' ? sanitizeInput(rawCountryName.slice(0, 100)).trim() : '';
   const sanitizedCountryCode = normalizeCountryCode(data.countryCode);
 
   return {
@@ -1474,6 +1474,7 @@ async function parseJsonWithFixes(jsonText, jsonType = 'generic') {
 module.exports = {
   DEFAULT_AI_MODEL,
   sanitizeAiData,
+  sanitizeIframeParams,
   sanitizeInput,
   findSuspiciousContent,
   suspiciousContentErrors,

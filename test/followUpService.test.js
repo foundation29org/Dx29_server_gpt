@@ -21,6 +21,7 @@ stubModule('../services/aiUtils', {
     return 'es';
   },
   sanitizeInput: (input) => input.trim(),
+  sanitizeIframeParams: (params) => (params && typeof params === 'object' ? params : {}),
   suspiciousContentErrors: () => [],
   callAiWithFailover: async (requestBody) => {
     state.prompts.push(requestBody.messages[0].content);
