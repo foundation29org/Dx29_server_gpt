@@ -23,8 +23,8 @@ async function notifyDiagnosisFinished(payload = {}) {
     URL,
     {
       countryCode: payload.countryCode || '',
-      countryName: payload.countryName || '',
-      timezone: payload.timezone || '',
+      countryName: String(payload.countryName || '').slice(0, 100),
+      timezone: String(payload.timezone || '').slice(0, 64),
       tenantId,
     },
     {

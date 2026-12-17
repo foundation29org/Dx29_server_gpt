@@ -23,6 +23,14 @@ const blobServiceOpenDx = new storage.BlobServiceClient(
     
   }
 
+  // Los ids reales (tenants y suscripciones de APIM) cumplen este patrón; comprobado el 17-12-2026
+  // con las 189 suscripciones de producción.
+  const SAFE_BLOB_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+  function isSafeBlobId(value) {
+    return typeof value === 'string' && SAFE_BLOB_ID.test(value);
+  }
+
   async function createBlobOpenDx29(body, version){
     var info = JSON.stringify(body);
     var now = new Date();
@@ -38,12 +46,14 @@ const blobServiceOpenDx = new storage.BlobServiceClient(
     var name = (body.myuuid || 'noid') + '/' + date;
     var url = y.toString().substr(-2) +'/'+ (m < 10 ? '0' : '') + m +'/'+ (d < 10 ? '0' : '') + d +'/'+ name;
     
-    // Determinar el prefijo según el tipo de cliente
+    // Determinar el prefijo según el tipo de cliente. tenantId sale de una cabecera que hoy decide
+    // quien llama: lo que no tenga forma de id va a una carpeta aparte en vez de formar parte de la
+    // ruta. No se lanza error porque esto se guarda dentro de la petición de diagnóstico.
     let clientPrefix;
     if (body.tenantId) {
-        clientPrefix = `tenants/${body.tenantId}/`;
+        clientPrefix = isSafeBlobId(body.tenantId) ? `tenants/${body.tenantId}/` : 'tenants/_invalid/';
     } else if (body.subscriptionId) {
-        clientPrefix = `marketplace/${body.subscriptionId}/`;
+        clientPrefix = isSafeBlobId(body.subscriptionId) ? `marketplace/${body.subscriptionId}/` : 'marketplace/_invalid/';
     } else {
         throw new Error('No tenantId ni subscriptionId: integración incorrecta, revisar frontend/backend');
     }
@@ -56,5 +66,6 @@ const blobServiceOpenDx = new storage.BlobServiceClient(
   }
 
 module.exports = {
-  createBlobOpenDx29
+  createBlobOpenDx29,
+  isSafeBlobId
 }

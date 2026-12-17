@@ -1864,8 +1864,8 @@ function validateDiagnoseRequest(data) {
     errors.push({ field: 'myuuid', reason: 'Must be a valid UUID v4' });
   }
 
-  if (data.timezone !== undefined && data.timezone !== '' && typeof data.timezone !== 'string') {
-    errors.push({ field: 'timezone', reason: 'Must be a string' });
+  if (data.timezone !== undefined && data.timezone !== '' && (typeof data.timezone !== 'string' || data.timezone.length > 64)) {
+    errors.push({ field: 'timezone', reason: 'Must be a string of up to 64 characters' });
   }
 
   if (data.lang !== undefined) {

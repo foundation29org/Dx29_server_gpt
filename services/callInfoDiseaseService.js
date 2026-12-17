@@ -1,4 +1,4 @@
-const { sanitizeInput, suspiciousContentErrors, callAiWithFailover, extractProviderError } = require('./aiUtils');
+const { sanitizeInput, sanitizeIframeParams, suspiciousContentErrors, callAiWithFailover, extractProviderError } = require('./aiUtils');
 const { translateTexts, costStages, syncBudget } = require('./llmTranslation');
 const { calculatePrice, formatCost } = require('./costUtils');
 const CostTrackingService = require('./costTrackingService');
@@ -90,8 +90,8 @@ function validateQuestionRequest(data) {
       errors.push({ field: 'myuuid', reason: 'Must be a valid UUID v4' });
     }
   
-    if (data.timezone !== undefined && data.timezone !== '' && typeof data.timezone !== 'string') {
-      errors.push({ field: 'timezone', reason: 'Must be a string' });
+    if (data.timezone !== undefined && data.timezone !== '' && (typeof data.timezone !== 'string' || data.timezone.length > 64)) {
+      errors.push({ field: 'timezone', reason: 'Must be a string of up to 64 characters' });
     }
   
     if (data.detectedLang !== undefined && (typeof data.detectedLang !== 'string' || data.detectedLang.length < 2 || data.detectedLang.length > 8)) {
@@ -174,7 +174,7 @@ async function callInfoDisease(req, res) {
       description: `${req.body.questionType || 'unknown'} - ${req.body.disease || 'unknown disease'}`,
       questionType: req.body.questionType,
       disease: req.body.disease,
-      iframeParams: req.body.iframeParams || {}
+      iframeParams: sanitizeIframeParams(req.body.iframeParams)
     };
     
     const stages = [];
@@ -704,10 +704,11 @@ async function callInfoDisease(req, res) {
             error: emailError?.message
           });
         }
+        // Solo el código del proveedor: el cuerpo entero del error de Azure OpenAI no es para el cliente
         return res.status(400).send({
           result: 'error',
           message: 'Bad request',
-          details: e.response.data
+          details: { providerErrorCode: extractProviderError(e).providerErrorCode || 'unknown' }
         });
       } else {
         insights.error({

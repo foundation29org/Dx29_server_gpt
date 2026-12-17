@@ -1,4 +1,4 @@
-const { translateTextWithRetry, callAiWithFailover, sanitizeAiData, suspiciousContentErrors } = require('./aiUtils');
+const { translateTextWithRetry, callAiWithFailover, sanitizeAiData, sanitizeIframeParams, suspiciousContentErrors } = require('./aiUtils');
 const { translateTexts, translateToEnglish, costStages, syncBudget, SYNC_TO_ENGLISH_TIMEOUT_MS } = require('./llmTranslation');
 const { detectLanguageSmart } = require('./languageDetect');
 const CostTrackingService = require('./costTrackingService');
@@ -42,8 +42,8 @@ function validateSummarizeRequest(data) {
       errors.push({ field: 'myuuid', reason: 'Must be a valid UUID v4' });
     }
   
-    if (data.timezone !== undefined && data.timezone !== '' && typeof data.timezone !== 'string') {
-      errors.push({ field: 'timezone', reason: 'Must be a string' });
+    if (data.timezone !== undefined && data.timezone !== '' && (typeof data.timezone !== 'string' || data.timezone.length > 64)) {
+      errors.push({ field: 'timezone', reason: 'Must be a string of up to 64 characters' });
     }
   
     if (data.lang !== undefined) {
@@ -124,7 +124,7 @@ async function summarize(req, res) {
       lang: lang,
       timezone: timezone,
       description: `${description.substring(0, 100)}... - Summarize`,
-      iframeParams: req.body.iframeParams || {}
+      iframeParams: sanitizeIframeParams(req.body.iframeParams)
     };
   let translationChars = 0;
   let forwardStages = [];
