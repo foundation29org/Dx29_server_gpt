@@ -1688,17 +1688,6 @@ ${medicalQuestionForModel}
     if (userId) {
       await pubsubService.sendProgress(userId, 'finalizing', 'Finalizing diagnosis...', 95);
     }
-    if (parsedResponse.length > 0 && queryType === 'diagnostic') {
-      const f29LiveEventService = require('./f29LiveEventService');
-      void f29LiveEventService.notifyDiagnosisFinished({
-        countryCode: data.countryCode || '',
-        countryName: data.countryName || '',
-        timezone: data.timezone || '',
-        tenantId: data.tenantId || '',
-      }).catch((err) => {
-        console.warn('F29 live event failed:', err.message || err);
-      });
-    }
     let diseasesList = [];
     if (parsedResponse.length > 0) {
       diseasesList = parsedResponse;
@@ -1891,6 +1880,7 @@ function validateDiagnoseRequest(data) {
       errors.push({ field: 'iframeParams', reason: 'Must be an object' });
     } else {
       // Validar campos específicos de iframeParams
+      // id_paciente se admite para no dar 400, pero sanitizeIframeParams lo descarta
       const validFields = ['centro', 'ambito', 'especialidad', 'turno', 'servicio', 'id_paciente'];
 
       for (const field in data.iframeParams) {

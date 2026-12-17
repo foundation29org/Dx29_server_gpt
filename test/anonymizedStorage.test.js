@@ -117,7 +117,6 @@ stubModule('../services/locationContext', {
 stubModule('../services/medicalQuestionService', {
   answerMedicalQuestion: async () => ({ medicalAnswer: 'Respuesta educativa.', sonarData: null, model: 'gpt61sol', usage: null })
 });
-stubModule('../services/f29LiveEventService', { notifyDiagnosisFinished: async () => {} });
 
 const { processAIRequestInternal } = require('../services/helpDiagnose');
 
