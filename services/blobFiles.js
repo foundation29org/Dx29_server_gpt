@@ -1,13 +1,6 @@
-const { BlobServiceClient, StorageSharedKeyCredential } = require('@azure/storage-blob');
-const config = require('../config');
+const { createBlobServiceClient } = require('./blobServiceClient');
 
-const accountname = config.openDxAccessToken.blobAccount;
-const key = config.openDxAccessToken.key;
-const sharedKeyCredential = new StorageSharedKeyCredential(accountname, key);
-const blobServiceClient = new BlobServiceClient(
-    `https://${accountname}.blob.core.windows.net`,
-    sharedKeyCredential
-);
+const blobServiceClient = createBlobServiceClient();
 
 const containerName = 'files'; // Contenedor específico para archivos
 

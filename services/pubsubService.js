@@ -4,16 +4,23 @@ const insights = require('./insights');
 
 class PubSubService {
   constructor() {
-    this.client = new WebPubSubServiceClient(
-      config.AZURE_WEB_PUBSUB_CONNECTION_STRING, 
-      'diagnose' // hub name
-    );
+    const connectionString = config.AZURE_WEB_PUBSUB_CONNECTION_STRING;
+    this.client = process.env.NODE_ENV === 'local' && !connectionString
+      ? null
+      : new WebPubSubServiceClient(connectionString, 'diagnose');
+  }
+
+  getClient() {
+    if (!this.client) {
+      throw new Error('Azure Web PubSub is not configured for local development.');
+    }
+    return this.client;
   }
 
   // Generar token de acceso para cliente. Sin roles: el servidor solo usa sendToUser, y con
   // sendToGroup/joinLeaveGroup un cliente podía usar el hub para hablar con otros clientes.
   async getClientAccessToken(userId, expirationTimeInMinutes = 60) {
-    const token = await this.client.getClientAccessToken({
+    const token = await this.getClient().getClientAccessToken({
       userId: userId,
       roles: [],
       expirationTimeInMinutes: expirationTimeInMinutes
@@ -24,7 +31,7 @@ class PubSubService {
   // Enviar mensaje de progreso al cliente
   async sendProgress(userId, step, message, percentage = null) {
     try {
-      await this.client.sendToUser(userId, {
+      await this.getClient().sendToUser(userId, {
         type: 'progress',
         step: step,
         message: message,
@@ -46,7 +53,7 @@ class PubSubService {
   // mantiene el socket abierto y espera después el type 'result'.
   async sendPreprocessing(userId, data) {
     try {
-      await this.client.sendToUser(userId, {
+      await this.getClient().sendToUser(userId, {
         type: 'preprocessing',
         status: 'ready',
         data,
@@ -64,7 +71,7 @@ class PubSubService {
 
   // Enviar resultado final exitoso
   async sendResult(userId, result) {
-    await this.client.sendToUser(userId, {
+    await this.getClient().sendToUser(userId, {
       type: 'result',
       status: 'success',
       data: result,
@@ -75,7 +82,7 @@ class PubSubService {
   // Enviar error al cliente
   async sendError(userId, error, errorCode = null, extra = {}) {
     try {
-      await this.client.sendToUser(userId, {
+      await this.getClient().sendToUser(userId, {
         type: 'error',
         status: 'error',
         message: error.message || error,

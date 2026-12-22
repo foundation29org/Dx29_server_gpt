@@ -1,15 +1,8 @@
 'use strict'
 
-const config = require('../config')
-const storage = require("@azure/storage-blob")
+const { createBlobServiceClient } = require('./blobServiceClient')
 const insights = require('../services/insights')
-const accountnameOpenDx =config.openDxAccessToken.blobAccount;
-const keyOpenDx = config.openDxAccessToken.key;
-const sharedKeyCredentialOpenDx = new storage.StorageSharedKeyCredential(accountnameOpenDx,keyOpenDx);
-const blobServiceOpenDx = new storage.BlobServiceClient(
-  `https://${accountnameOpenDx}.blob.core.windows.net`,
-  sharedKeyCredentialOpenDx
-  );
+const blobServiceOpenDx = createBlobServiceClient();
 
   async function createBlob(containerName, data, fileNameToSave){
     try {

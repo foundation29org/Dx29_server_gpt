@@ -37,6 +37,11 @@ const ROUTING_MODEL_ALIASES = {
 
 // Recursos de Azure OpenAI por región (as1, as2, eu1, us1, us2)
 const regionToAzureOpenAI = config.AZURE_OPENAI_REGIONS;
+const azureOpenAIUnconfiguredLocally = process.env.NODE_ENV === 'local' &&
+  !Object.values(regionToAzureOpenAI || {}).some(region => region?.baseUrl || region?.apiKey);
+if (azureOpenAIUnconfiguredLocally) {
+  console.warn('Azure OpenAI is not configured for local development.');
+}
 
 // Mapeo de modelos a deployments y api-versions
 const modelConfig = {
@@ -81,6 +86,7 @@ const modelConfig = {
  * @returns {Object} - { url, apiKey, region, deployment } o null
  */
 function buildAzureOpenAIEndpoint(region, model) {
+  if (azureOpenAIUnconfiguredLocally) return null;
   const regionConfig = regionToAzureOpenAI[region];
   if (!regionConfig || !regionConfig.baseUrl || !regionConfig.apiKey) {
     console.warn(`⚠️ Región ${region} no configurada o sin API key`);

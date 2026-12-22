@@ -15,7 +15,9 @@
 
 ## Project overview
 
-TODO(agent): in three to six bullets, explain what this project does, who uses it, and which other repositories, APIs or Azure services it talks to. Use the README and the code, not guesses. Fill this in as soon as you learn it, even if your task did not succeed.
+- This Express API backs `foundation29org/Dx29_client_gpt`, a clinical decision-support tool for exploring possible diagnoses. It does not replace medical judgment.
+- In Azure, Mongoose connects to the Cosmos DB API for MongoDB for diagnosis sessions, permalinks, feedback, and cost tracking. Blob Storage handles uploads, and Web PubSub sends progress and results to the client.
+- Diagnostic and document workflows call services such as Azure OpenAI/Foundry, Translator, and Document Intelligence. Some also use Perplexity; internal support notifications use SendGrid.
 
 <!-- agents-md:begin commands -->
 
@@ -40,19 +42,20 @@ CI does not run automated tests for this repository yet.
 
 ## Project structure and entry points
 
-TODO(agent): list the entry points (for example `src/main.ts`, `server.js`, `app.py`), the main folders and what lives in each, and the files that are most often changed. Fill this in as soon as you learn it, even if your task did not succeed.
+- `index.js` starts the HTTP server; `app.js` sets up middleware and mounts `routes/` under `/api`.
+- `controllers/` handles requests, `services/` contains workflows and external clients, and `models/` defines Mongoose collections. `db_connect.js` creates the shared database connection. Tests are in `test/`.
 
 ## Running locally
 
-TODO(agent): explain how to start the project on a developer machine, which environment variables or config files it needs (names only, never values) and which external services must be reachable. Fill this in as soon as you find out what the project needs to run, even if you could not start it: then also list what was missing.
+Follow the README to create the ignored `config.js` and `env.local` files from their templates, then run `docker compose up -d --wait` followed by `npm run dev:local`. The local launcher loads `NODE_ENV`, `PORT`, `CLIENT_SERVER`, `MONGODB_URI`, and `AZURE_STORAGE_CONNECTION_STRING` from `env.local`; `GOTENBERG_URL` is optional. The health endpoint checks that the process is responding, not whether external services are available.
 
 ## Code style and conventions
 
-TODO(agent): note the conventions that the code follows and a linter does not enforce: naming, folder layout, state management, error handling, translations. Fill this in as soon as you learn it, even if your task did not succeed.
+The server uses CommonJS (`require` and `module.exports`). Keep route wiring in `routes/`, request handling in `controllers/`, and external SDK clients in `services/`. Add Node tests as `test/*.test.js` so the test script discovers them.
 
 ## Testing instructions
 
-TODO(agent): explain how to add and run tests for a change, and what to check by hand when there are no automated tests. Fill this in as soon as you learn it, even if your task did not succeed.
+See the README for running `npm test` without Azure telemetry. For focused checks, run `node --test test/<name>.test.js` with the same environment setting. Tests that cover routes or services can stub external clients rather than using real Azure credentials. For local startup changes, run the Compose services, start the API as documented, and check `GET /api/internal/health`.
 
 <!-- agents-md:begin common -->
 

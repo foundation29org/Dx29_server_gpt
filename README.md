@@ -14,11 +14,32 @@ For evaluation methodology and results, see the [evaluation repository and the a
 
 #### 2. Getting started
 
+Use Node.js 22 (see `package.json` for the pinned version) and Docker with the Compose plugin. Start Docker Desktop or your Docker engine first. From the repository root:
+
 ```bash
-npm install
-cp env.example env.local   # fill in your own values; never commit it
-npm run dev
-npm test
+npm ci
+cp -n config.js.sample config.js
+cp -n env.local.example env.local
+docker compose up -d --wait
+npm run dev:local
+```
+
+In another terminal:
+
+```bash
+curl --fail http://127.0.0.1:8443/api/internal/health
+```
+
+Compose runs **MongoDB**, a local substitute for Azure Cosmos DB for MongoDB, and **Azurite**, an Azure Blob Storage emulator. MongoDB stores app records such as diagnosis sessions, permalinks, feedback, and cost tracking. Azurite stores uploads; it exposes only Blob Storage. Both persist data in Docker volumes. Firebase is not used by this API.
+
+For legacy `.doc` conversion, enable `GOTENBERG_URL` in `env.local` and run `docker compose --profile documents up -d --wait` before starting the API. Compose doesn't emulate Azure Web PubSub, Azure OpenAI/Foundry, Translator, Document Intelligence, Perplexity, or SendGrid. Flows that call those services still need development credentials. Use only synthetic data locally.
+
+Stop the API with `Ctrl+C` and stop the containers with `docker compose --profile documents down`. The named volumes are kept.
+
+To run the JavaScript test suite without sending telemetry to Azure:
+
+```bash
+CLIENT_SERVER=http://localhost:4200 npm test
 ```
 
 #### 3. API contract

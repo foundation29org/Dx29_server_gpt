@@ -2,17 +2,19 @@
 
 const mongoose = require('mongoose');
 const config = require('./config');
-const mongodbkey = config.mongodbkey;
-const mongodbname = config.mongodbname;
-if (!mongodbkey || !mongodbname) {
+
+function cosmosConnectionUri() {
+  const { mongodbkey, mongodbname } = config;
+  if (!mongodbkey || !mongodbname) {
     throw new Error('Mongo secrets missing in env vars');
   }
-const pwd = encodeURIComponent(mongodbkey); 
-const host = `${mongodbname}.mongo.cosmos.azure.com`;
-let url = `mongodb://${mongodbname}:${pwd}@${host}:10255/test?ssl=true&retrywrites=false&appName=@${mongodbname}@`;
-if(config.NODE_ENV === 'production'){
-  url = `mongodb://${mongodbname}:${pwd}@${host}:10255/admin?ssl=true&retrywrites=false&appName=@${mongodbname}@`;
+  const pwd = encodeURIComponent(mongodbkey);
+  const host = `${mongodbname}.mongo.cosmos.azure.com`;
+  const database = config.NODE_ENV === 'production' ? 'admin' : 'test';
+  return `mongodb://${mongodbname}:${pwd}@${host}:10255/${database}?ssl=true&retrywrites=false&appName=@${mongodbname}@`;
 }
-mongoose.connect(url);
+
+const localUri = process.env.NODE_ENV === 'local' ? process.env.MONGODB_URI : undefined;
+mongoose.connect(localUri || cosmosConnectionUri());
 
 module.exports = mongoose;

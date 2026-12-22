@@ -3,6 +3,11 @@ module.exports = {
  client_server: process.env.CLIENT_SERVER, // If you are developing, add a second parameter with "||" and the url for localhost, in prod the first
  port: process.env.PORT,
  dbaccounts: process.env.MONGODBACCOUNTS, // If you are developing, add a second parameter with "||" and mongodb data, in prod the first
+ AZURE_WEB_PUBSUB_CONNECTION_STRING: process.env.AZURE_WEB_PUBSUB_CONNECTION_STRING,
+ AZURE_OPENAI_REGIONS: Object.fromEntries(['AS1', 'AS2', 'EU1', 'US1', 'US2'].map(region => [
+   region.toLowerCase(),
+   { baseUrl: process.env[`AZURE_OPENAI_${region}_BASE_URL`], apiKey: process.env[`AZURE_OPENAI_${region}_KEY`] }
+ ])),
  EMAIL: { // internal notifications to support, sent through the SendGrid API
    sendgridApiKey: process.env.SENDGRID_API_KEY, // restricted key, Mail Send only
    to: process.env.EMAIL_USER, // recipient (support@)

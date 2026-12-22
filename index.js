@@ -37,7 +37,8 @@ const { errorSummary } = require('./services/errorSummary')
 
 mongoose.Promise = global.Promise
 
-const server = app.listen(config.port, () => {
+const listenHost = process.env.NODE_ENV === 'local' ? '127.0.0.1' : undefined;
+const server = app.listen(config.port, listenHost, () => {
 	console.log(`API REST corriendo en http://localhost:${config.port}`)
 })
 
