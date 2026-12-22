@@ -9,11 +9,13 @@
 - Topics: `ai`, `azure`, `dxgpt`, `foundation29`, `healthcare`, `llm`, `nodejs`, `rare-diseases`
 - Default branch: `main` (protected: changes only through pull requests)
 
+> **This file is not finished.** Sections marked `TODO(agent)` are waiting for information. If your work teaches you something one of them asks for, write it there before you finish, even if the task did not ask for it, and tell the user. See "Keeping this file up to date" at the end.
+
 <!-- agents-md:end overview -->
 
 ## Project overview
 
-TODO(agent): in three to six bullets, explain what this project does, who uses it, and which other repositories, APIs or Azure services it talks to. Use the README and the code, not guesses.
+TODO(agent): in three to six bullets, explain what this project does, who uses it, and which other repositories, APIs or Azure services it talks to. Use the README and the code, not guesses. Fill this in as soon as you learn it, even if your task did not succeed.
 
 <!-- agents-md:begin commands -->
 
@@ -38,19 +40,19 @@ CI does not run automated tests for this repository yet.
 
 ## Project structure and entry points
 
-TODO(agent): list the entry points (for example `src/main.ts`, `server.js`, `app.py`), the main folders and what lives in each, and the files that are most often changed.
+TODO(agent): list the entry points (for example `src/main.ts`, `server.js`, `app.py`), the main folders and what lives in each, and the files that are most often changed. Fill this in as soon as you learn it, even if your task did not succeed.
 
 ## Running locally
 
-TODO(agent): explain how to start the project on a developer machine, which environment variables or config files it needs (names only, never values) and which external services must be reachable.
+TODO(agent): explain how to start the project on a developer machine, which environment variables or config files it needs (names only, never values) and which external services must be reachable. Fill this in as soon as you find out what the project needs to run, even if you could not start it: then also list what was missing.
 
 ## Code style and conventions
 
-TODO(agent): note the conventions that the code follows and a linter does not enforce: naming, folder layout, state management, error handling, translations.
+TODO(agent): note the conventions that the code follows and a linter does not enforce: naming, folder layout, state management, error handling, translations. Fill this in as soon as you learn it, even if your task did not succeed.
 
 ## Testing instructions
 
-TODO(agent): explain how to add and run tests for a change, and what to check by hand when there are no automated tests.
+TODO(agent): explain how to add and run tests for a change, and what to check by hand when there are no automated tests. Fill this in as soon as you learn it, even if your task did not succeed.
 
 <!-- agents-md:begin common -->
 
@@ -67,6 +69,7 @@ Every change follows the same flow, whether a person or an agent makes it, local
 4. **Open a pull request** that links the issue with `Closes #<number>`. Describe what changed and how you verified it. If the change touches the user interface, add before and after screenshots.
 5. **Watch the checks.** Run `gh pr checks --watch`. If a check fails, read the log (`gh run view <run-id> --log-failed`), fix the cause, push again and repeat until every check is green. The work is not done while a check is red.
 6. **Do not merge your own pull request** unless a person asks you to. A person reviews and merges.
+7. **Before you report back, check this file.** If a `TODO(agent)` section asks for something you learned during the task, fill it in, even if the task did not succeed (for example, list what was missing to run the project). Tell the user what you added.
 
 ## Security considerations
 
@@ -79,6 +82,6 @@ Every change follows the same flow, whether a person or an agent makes it, local
 This file has two kinds of content:
 
 - **Blocks between `agents-md:begin` and `agents-md:end` markers** are generated from the repository settings and its CI workflow by [foundation29org/.github](https://github.com/foundation29org/.github). Do not edit them here: change the CI workflow or the template, and the next sync updates them.
-- **Sections marked `TODO(agent)`** are for whoever works on this repository next. If you are an AI agent and you find a `TODO(agent)` marker, explore the code, replace the marker with what you found, keep it short and factual, and include the change in your pull request. Do not invent anything you have not checked in the code.
+- **Sections marked `TODO(agent)`** are filled in by whoever works on this repository next. Whenever your work teaches you something a `TODO(agent)` section asks for (for example, what the project needs to run locally), replace the marker with what you learned before you finish, even if the task did not ask for it. Keep it short and factual, do not invent anything you have not checked in the code, and tell the user that you updated AGENTS.md. If you are working on a pull request, include the change in it.
 
 <!-- agents-md:end common -->
