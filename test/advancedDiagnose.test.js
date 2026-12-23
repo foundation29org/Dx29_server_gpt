@@ -12,7 +12,7 @@ function stubModule(modulePath, exports) {
 }
 
 // Modo avanzado: el usuario que no queda convencido pide otro diagnóstico a Claude
-// Fable 5.2. Fable recibe lo mismo que Sol (texto e imágenes) y el resto del flujo es
+// Opus 5.6. Opus recibe lo mismo que Sol (texto e imágenes) y el resto del flujo es
 // el de Sol; aquí se comprueba eso, que la API no lo tiene y qué se guarda.
 const DESCRIPTION = 'Juan Pérez, 34 años, fiebre y artralgias desde hace tres semanas.';
 const DIAGNOSES = [{
@@ -38,6 +38,7 @@ function reset({ claude } = {}) {
   state.errors = [];
   state.results = [];
   state.sentErrors = [];
+  state.votes = [];
   state.classifierCalls = 0;
   state.claude = claude || (async () => ({
     data: {
@@ -127,7 +128,7 @@ stubModule('../services/llmTranslation', {
 });
 stubModule('../services/costUtils', {
   calculatePrice: (usage, model) => ({
-    totalCost: model === 'claudefable52' ? 0.07 : 0.001,
+    totalCost: model === 'claudeopus56' ? 0.07 : 0.001,
     inputTokens: usage.prompt_tokens,
     outputTokens: usage.completion_tokens,
     totalTokens: usage.prompt_tokens + usage.completion_tokens
@@ -147,6 +148,10 @@ stubModule('../services/locationContext', {
   withLocationContext: (text) => text
 });
 stubModule('../services/medicalQuestionService', { answerMedicalQuestion: async () => ({}) });
+stubModule('../models/opinionstats', class {
+  constructor(data) { this.data = data; }
+  async save() { state.votes.push(this.data); }
+});
 
 const advancedDiagnose = require('../services/advancedDiagnose');
 const { diagnose, processAIRequestInternal } = require('../services/helpDiagnose');
@@ -235,7 +240,7 @@ test('every web has the advanced mode, with or without images; the API does not'
   assert.equal(check({ diseases_list: '+Lupus' }), 'ADVANCED_NO_LOAD_MORE');
 });
 
-test('Fable gets the same text as Sol, the rest of the flow is the same, and the classifier is skipped', async () => {
+test('Opus gets the same text as Sol, the rest of the flow is the same, and the classifier is skipped', async () => {
   reset();
   const result = await processAIRequestInternal(caseData(), { header_language: 'es' }, 'gpt61sol');
 
@@ -247,17 +252,17 @@ test('Fable gets the same text as Sol, the rest of the flow is the same, and the
   assert.equal(result.advanced, true);
   assert.deepEqual(result.data.map((item) => item.diagnosis), ['Adult-onset Still disease']);
   assert.equal(result.anonymization.hasPersonalInfo, true);
-  assert.deepEqual(state.blobs, ['claudefable52']);
+  assert.deepEqual(state.blobs, ['claudeopus56']);
 
   const [save] = state.costSaves;
-  assert.equal(save.model, 'claudefable52');
+  assert.equal(save.model, 'claudeopus56');
   assert.deepEqual(save.advancedMeta, { reason: 'missing_suspected', source: 'vote_down' });
   const aiStage = save.stages.find((stage) => stage.name === 'ai_call');
-  assert.equal(aiStage.model, 'claudefable52');
+  assert.equal(aiStage.model, 'claudeopus56');
   assert.equal(aiStage.cost, 0.07);
 });
 
-test('with images, Fable gets them as Sol would', async () => {
+test('with images, Opus gets them as Sol would', async () => {
   reset();
   await processAIRequestInternal(caseData({ imageUrls: [IMAGE] }), null, 'gpt61sol');
   assert.equal(state.claudeCalls[0].prompt, `${DESCRIPTION} [images]`);
@@ -307,7 +312,7 @@ test('/diagnose rejects an unknown advanced reason', async () => {
   assert.equal(state.claudeCalls.length, 0);
 });
 
-test('an unreadable Fable answer is an advanced error the user can retry, and its cost is saved', async () => {
+test('an unreadable Opus answer is an advanced error the user can retry, and its cost is saved', async () => {
   reset({
     claude: async () => ({
       data: {
@@ -322,10 +327,10 @@ test('an unreadable Fable answer is an advanced error the user can retry, and it
   assert.equal(state.results.length, 0);
   const [save] = state.costSaves;
   assert.equal(save.status, 'error');
-  assert.equal(save.stages.find((stage) => stage.name === 'ai_call').model, 'claudefable52');
+  assert.equal(save.stages.find((stage) => stage.name === 'ai_call').model, 'claudeopus56');
 });
 
-test('if Fable fails, the user gets the advanced error code and keeps the previous results', async () => {
+test('if Opus fails, the user gets the advanced error code and keeps the previous results', async () => {
   reset({
     claude: async () => {
       const error = new Error('Advanced model call failed (429)');
@@ -337,4 +342,44 @@ test('if Fable fails, the user gets the advanced error code and keeps the previo
   assert.deepEqual(response.body, { result: 'processing' });
   assert.deepEqual(state.sentErrors.map((error) => error.code), ['ADVANCED_MODEL_UNAVAILABLE']);
   assert.equal(state.results.length, 0);
+});
+
+// La clave con la que se guardan costes y votos sale del despliegue configurado
+test('the stored model key follows the configured deployment, so going back to Fable is one setting', () => {
+  const configPath = require.resolve('../config');
+  const modulePath = require.resolve('../services/advancedDiagnose');
+  const saved = { config: require.cache[configPath].exports, module: require.cache[modulePath] };
+  const keyFor = (deployment) => {
+    require.cache[configPath].exports = { AZURE_CLAUDE: { deployment } };
+    delete require.cache[modulePath];
+    return require('../services/advancedDiagnose').ADVANCED_DIAGNOSE_MODEL;
+  };
+  try {
+    assert.equal(keyFor('claude-opus-5-6'), 'claudeopus56');
+    assert.equal(keyFor('claude-fable-5-2'), 'claudefable52');
+  } finally {
+    require.cache[configPath].exports = saved.config;
+    require.cache[modulePath] = saved.module;
+  }
+});
+
+test('votes marked with either advanced model are recognised, other models are not', () => {
+  assert.equal(advancedDiagnose.isAdvancedModelKey('claudeopus56'), true);
+  assert.equal(advancedDiagnose.isAdvancedModelKey('claudefable52'), true);
+  assert.equal(advancedDiagnose.isAdvancedModelKey('gpt61sol'), false);
+  assert.equal(advancedDiagnose.isAdvancedModelKey(undefined), false);
+});
+
+test('a vote on advanced results is stored with the model in use, whichever advanced key the web sends', async () => {
+  const { opinion } = require('../services/opinionService');
+  reset();
+  for (const versionModel of ['claudeopus56', 'claudefable52', 'gpt61sol']) {
+    const res = { status(code) { this.code = code; return this; }, send() { return this; } };
+    await opinion({
+      headers: { 'x-tenant-id': 'dxgpt-prod' },
+      body: { value: 'case', myuuid: MYUUID, lang: 'es', vote: 'up', versionModel }
+    }, res);
+    assert.equal(res.code, 200);
+  }
+  assert.deepEqual(state.votes.map((vote) => vote.versionModel), ['claudeopus56', 'claudeopus56', 'gpt61sol']);
 });
