@@ -170,7 +170,7 @@ async function processAIRequest(data, requestInfo = null, model = defaultModel) 
 
 // Función interna que contiene toda la lógica de procesamiento
 async function processAIRequestInternal(data, requestInfo = null, model = defaultModel, userId = null) {
-  // Modo avanzado (Claude Fable 5.2): lo decide el servidor tras comprobar los límites
+  // Modo avanzado (Claude Opus 5.6): lo decide el servidor tras comprobar los límites
   // en handleDiagnoseOrAsk; fuera de local el cliente no puede elegir otro modelo.
   const advanced = isAdvancedRequest(data);
   model = advanced ? ADVANCED_DIAGNOSE_MODEL : resolveDiagnoseModel(model);
