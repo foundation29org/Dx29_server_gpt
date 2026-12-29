@@ -247,6 +247,17 @@ function expandCitationGroups(text, maxIndex = 0) {
  * (U+FFFD, "�") en lugar de viñetas o símbolos como ≥, además de caracteres de control.
  * No se puede recuperar el símbolo original, así que se eliminan sin tocar el resto.
  */
+/** Solo se citan fuentes http(s): un javascript: o data: llegaría tal cual a los clientes de la API. */
+function isHttpUrl(url) {
+  if (typeof url !== 'string') return false;
+  try {
+    const { protocol } = new URL(url.trim());
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 function sanitizeSourceText(text) {
   return String(text || '')
     .replace(/\uFFFD+/g, '')
@@ -278,7 +289,7 @@ function buildSequentialSonarData(rawAnswer, rawResults) {
 
   for (const match of answer.matchAll(/\[(\d+)\]/g)) {
     const oldIdx = parseInt(match[1], 10);
-    if (oldIdx >= 1 && oldIdx <= results.length && !oldToNew.has(oldIdx)) {
+    if (oldIdx >= 1 && oldIdx <= results.length && !oldToNew.has(oldIdx) && isHttpUrl(results[oldIdx - 1]?.url)) {
       const newIdx = citedResults.length + 1;
       oldToNew.set(oldIdx, newIdx);
       const source = results[oldIdx - 1];
@@ -755,7 +766,7 @@ IMPORTANT:
   }
 
   const urlAnnotations = annotations
-    .filter((a) => a && a.type === 'url_citation' && a.url && typeof a.start_index === 'number')
+    .filter((a) => a && a.type === 'url_citation' && isHttpUrl(a.url) && typeof a.start_index === 'number')
     .sort((a, b) => a.start_index - b.start_index);
 
   const urlToIdx = new Map();
@@ -822,17 +833,24 @@ IMPORTANT:
  * Orquestador principal para responder preguntas médicas educativas con citas verificadas.
  * Por defecto usa 'search-azure' (3 pasos: Perplexity Search API + Azure OpenAI multi-región gpt-6.1-sol)
  * y hace fallback automático a 'azure-responses' (100% Azure OpenAI multi-región) si Perplexity Search API falla.
+ * Con allowPerplexity: false va directo a 'azure-responses': se usa cuando la pregunta no se pudo
+ * anonimizar, para que un texto que puede llevar datos personales no salga a otro proveedor.
  */
 async function answerMedicalQuestion({
   questionText,
   basePrompt,
   detectedLanguage,
   timezone,
-  dataRequest
+  dataRequest,
+  allowPerplexity = true
 }) {
   const model = DEFAULT_MEDICAL_QA_MODEL;
   const queryModel = DEFAULT_MEDICAL_QA_MODEL;
   const reasoningEffort = DEFAULT_MEDICAL_QA_REASONING_EFFORT;
+
+  if (!allowPerplexity) {
+    return answerWithAzureResponsesWebSearch({ basePrompt, detectedLanguage, timezone, model });
+  }
 
   // 'search-azure' con fallback automático a 'azure-responses' si falla Perplexity Search API
   try {
@@ -904,6 +922,7 @@ module.exports = {
   summarizeHyphenCitationRanges,
   buildSequentialSonarData,
   sanitizeSourceText,
+  isHttpUrl,
   generateMedicalSearchQueries,
   searchPerplexityDual,
   answerWithSearchAndAzure,

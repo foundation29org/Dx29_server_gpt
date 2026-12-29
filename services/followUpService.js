@@ -1,4 +1,4 @@
-const { sanitizeInput, suspiciousContentErrors, callAiWithFailover, parseJsonWithFixes } = require('./aiUtils');
+const { sanitizeInput, sanitizeIframeParams, suspiciousContentErrors, callAiWithFailover, parseJsonWithFixes } = require('./aiUtils');
 const { translateTexts, translateToEnglish, translateAnswersToEnglish, costStages, syncBudget, SYNC_TO_ENGLISH_TIMEOUT_MS } = require('./llmTranslation');
 const { detectLanguageLocalOrAzure } = require('./languageDetect');
 const { calculatePrice, formatCost } = require('./costUtils');
@@ -138,8 +138,8 @@ function validateFollowUpQuestionsRequest(data) {
     errors.push({ field: 'myuuid', reason: 'Must be a valid UUID v4' });
   }
 
-  if (data.timezone !== undefined && data.timezone !== '' && typeof data.timezone !== 'string') {
-    errors.push({ field: 'timezone', reason: 'Must be a string' });
+  if (data.timezone !== undefined && data.timezone !== '' && (typeof data.timezone !== 'string' || data.timezone.length > 64)) {
+    errors.push({ field: 'timezone', reason: 'Must be a string of up to 64 characters' });
   }
 
   if (data.lang !== undefined) {
@@ -234,7 +234,7 @@ async function generateFollowUpQuestions(req, res) {
       lang: lang,
       timezone: timezone,
       description: `${description} - Follow-up questions`,
-      iframeParams: req.body.iframeParams || {}
+      iframeParams: sanitizeIframeParams(req.body.iframeParams)
     };
   let forwardStages = [];
   let reverseStages = [];
@@ -639,6 +639,13 @@ async function generateFollowUpQuestions(req, res) {
   }
 }
 
+// Los prompts piden 5–8 preguntas de seguimiento (5 en el modo de hipótesis); 30 deja margen
+// a la API sin abrir la puerta a cuerpos enormes que acaban en el prompt.
+// Cada pregunta y cada respuesta admite 2.000 caracteres (unas 300 palabras); el cuadro de
+// respuesta de la web tiene ese mismo tope (maxlength).
+const MAX_FOLLOW_UP_ANSWERS = 30;
+const MAX_FOLLOW_UP_TEXT = 2000;
+
 function validateProcessFollowUpRequest(data) {
   const errors = [];
 
@@ -651,6 +658,8 @@ function validateProcessFollowUpRequest(data) {
 
   if (!Array.isArray(data.answers) || data.answers.length === 0) {
     errors.push({ field: 'answers', reason: 'Must be a non-empty array' });
+  } else if (data.answers.length > MAX_FOLLOW_UP_ANSWERS) {
+    errors.push({ field: 'answers', reason: `Must have at most ${MAX_FOLLOW_UP_ANSWERS} items` });
   } else {
     data.answers.forEach((answer, idx) => {
       if (!answer || typeof answer !== 'object') {
@@ -658,9 +667,13 @@ function validateProcessFollowUpRequest(data) {
       } else {
         if (!answer.question || typeof answer.question !== 'string') {
           errors.push({ field: `answers[${idx}].question`, reason: 'Field is required and must be a string' });
+        } else if (answer.question.length > MAX_FOLLOW_UP_TEXT) {
+          errors.push({ field: `answers[${idx}].question`, reason: `Must be at most ${MAX_FOLLOW_UP_TEXT} characters` });
         }
         if (!answer.answer || typeof answer.answer !== 'string') {
           errors.push({ field: `answers[${idx}].answer`, reason: 'Field is required and must be a string' });
+        } else if (answer.answer.length > MAX_FOLLOW_UP_TEXT) {
+          errors.push({ field: `answers[${idx}].answer`, reason: `Must be at most ${MAX_FOLLOW_UP_TEXT} characters` });
         }
       }
     });
@@ -672,8 +685,8 @@ function validateProcessFollowUpRequest(data) {
     errors.push({ field: 'myuuid', reason: 'Must be a valid UUID v4' });
   }
 
-  if (data.timezone !== undefined && data.timezone !== '' && typeof data.timezone !== 'string') {
-    errors.push({ field: 'timezone', reason: 'Must be a string' });
+  if (data.timezone !== undefined && data.timezone !== '' && (typeof data.timezone !== 'string' || data.timezone.length > 64)) {
+    errors.push({ field: 'timezone', reason: 'Must be a string of up to 64 characters' });
   }
 
   if (data.lang !== undefined) {
@@ -779,7 +792,7 @@ async function processFollowUpAnswers(req, res) {
       lang: lang,
       timezone: timezone,
       description: `${description} - Process follow-up answers`,
-      iframeParams: req.body.iframeParams || {}
+      iframeParams: sanitizeIframeParams(req.body.iframeParams)
     };
   let forwardStages = [];
   let reverseStages = [];
@@ -1155,8 +1168,8 @@ function validateERQuestionsRequest(data) {
     errors.push({ field: 'myuuid', reason: 'Must be a valid UUID v4' });
   }
 
-  if (data.timezone !== undefined && data.timezone !== '' && typeof data.timezone !== 'string') {
-    errors.push({ field: 'timezone', reason: 'Must be a string' });
+  if (data.timezone !== undefined && data.timezone !== '' && (typeof data.timezone !== 'string' || data.timezone.length > 64)) {
+    errors.push({ field: 'timezone', reason: 'Must be a string of up to 64 characters' });
   }
 
   if (data.lang !== undefined) {
@@ -1244,7 +1257,7 @@ async function generateERQuestions(req, res) {
       lang: lang,
       timezone: timezone,
       description: `${description} - ER questions`,
-      iframeParams: req.body.iframeParams || {}
+      iframeParams: sanitizeIframeParams(req.body.iframeParams)
     };
   let forwardStages = [];
   let reverseStages = [];

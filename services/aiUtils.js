@@ -107,7 +107,7 @@ function buildAzureOpenAIEndpoint(region, model) {
 
 function sanitizeAiData(data) {
   const rawCountryName = typeof data.countryName === 'string' ? data.countryName : '';
-  const sanitizedCountryName = typeof rawCountryName === 'string' ? sanitizeInput(rawCountryName).trim() : '';
+  const sanitizedCountryName = typeof rawCountryName === 'string' ? sanitizeInput(rawCountryName.slice(0, 100)).trim() : '';
   const sanitizedCountryCode = normalizeCountryCode(data.countryCode);
 
   return {
@@ -129,7 +129,9 @@ function sanitizeIframeParams(iframeParams) {
   }
 
   const sanitized = {};
-  const validFields = ['centro', 'ambito', 'especialidad', 'turno', 'servicio', 'id_paciente'];
+  // id_paciente no se guarda (17-12-2026): ninguna integración lo usa y es un dato del paciente.
+  // La validación de /diagnose aún lo admite para no dar 400 a quien lo siga mandando.
+  const validFields = ['centro', 'ambito', 'especialidad', 'turno', 'servicio'];
 
   for (const field of validFields) {
     if (iframeParams[field] && typeof iframeParams[field] === 'string') {
@@ -1474,6 +1476,7 @@ async function parseJsonWithFixes(jsonText, jsonType = 'generic') {
 module.exports = {
   DEFAULT_AI_MODEL,
   sanitizeAiData,
+  sanitizeIframeParams,
   sanitizeInput,
   findSuspiciousContent,
   suspiciousContentErrors,

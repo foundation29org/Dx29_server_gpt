@@ -10,7 +10,8 @@ const {
   buildSequentialSonarData,
   hasHyphenCitationRange,
   summarizeHyphenCitationRanges,
-  sanitizeSourceText
+  sanitizeSourceText,
+  isHttpUrl
 } = require('../services/medicalQuestionService');
 const { calculatePrice } = require('../services/costUtils');
 const { aliasRoutingModel } = require('../services/aiUtils');
@@ -198,4 +199,46 @@ test('sanitizeSourceText removes replacement characters and private-use glyphs f
   ]);
   assert.equal(sonarData.searchResults[0].title, 'Guide 2024');
   assert.equal(sonarData.searchResults[0].snippet, 'Goal: 90\u2013150 mg/dL');
+});
+
+test('isHttpUrl accepts only http and https', () => {
+  assert.equal(isHttpUrl('https://a.org'), true);
+  assert.equal(isHttpUrl(' http://b.org '), true);
+  for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'ftp://x', 'not a url', null, undefined, 42]) {
+    assert.equal(isHttpUrl(bad), false, String(bad));
+  }
+});
+
+test('buildSequentialSonarData drops citations whose source is not http(s)', () => {
+  const { medicalAnswer, sonarData } = buildSequentialSonarData('Uno [1]. Dos [2]. Tres [3].', [
+    { title: 'A', url: 'https://a.org' },
+    { title: 'B', url: 'javascript:alert(1)' },
+    { title: 'C', url: 'https://c.org' }
+  ]);
+  assert.equal(medicalAnswer, 'Uno [1]. Dos. Tres [2].');
+  assert.deepEqual(sonarData.citations, ['https://a.org', 'https://c.org']);
+});
+
+test('answerMedicalQuestion no llama a Perplexity con allowPerplexity: false', async (t) => {
+  const axios = require('axios');
+  const config = require('../config');
+  const { answerMedicalQuestion } = require('../services/medicalQuestionService');
+  const previousRegions = config.AZURE_OPENAI_REGIONS;
+  config.AZURE_OPENAI_REGIONS = { eu1: { baseUrl: 'https://azure.example', apiKey: 'test' } };
+  t.after(() => { config.AZURE_OPENAI_REGIONS = previousRegions; });
+  const urls = [];
+  t.mock.method(axios, 'post', async (url) => {
+    urls.push(url);
+    return { data: { output: [{ type: 'message', content: [{ type: 'output_text', text: 'Respuesta.', annotations: [] }] }], usage: {} } };
+  });
+
+  await answerMedicalQuestion({
+    questionText: 'Soy Juan Pérez, ¿qué es la gripe?',
+    basePrompt: 'Pregunta',
+    detectedLanguage: 'es',
+    timezone: 'Europe/Madrid',
+    allowPerplexity: false
+  });
+
+  assert.deepEqual(urls, ['https://azure.example/openai/v1/responses']);
 });

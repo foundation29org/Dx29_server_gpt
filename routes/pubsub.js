@@ -2,7 +2,8 @@ const express = require('express');
 const router = express.Router();
 const pubsubService = require('../services/pubsubService');
 const insights = require('../services/insights');
-const { errorSummary } = require('../services/errorSummary');
+
+const CANONICAL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Endpoint para negociación - generar token de acceso para cliente
 router.post('/negotiate', async (req, res) => {
@@ -15,8 +16,8 @@ router.post('/negotiate', async (req, res) => {
       });
     }
 
-    // Validar formato UUID
-    if (!/^[0-9a-fA-F-]{36}$/.test(userId)) {
+    // UUID canónico (8-4-4-4-12): antes valían 36 guiones
+    if (typeof userId !== 'string' || !CANONICAL_UUID.test(userId)) {
       return res.status(400).json({
         error: 'Invalid UUID format'
       });
@@ -42,24 +43,6 @@ router.post('/negotiate', async (req, res) => {
     res.status(500).json({
       error: 'Internal server error',
       message: 'Failed to generate access token'
-    });
-  }
-});
-
-// Endpoint para verificar estado de conexión
-router.get('/status/:userId', async (req, res) => {
-  try {
-    const userId = req.params.userId;
-    const isConnected = await pubsubService.isUserConnected(userId);
-    
-    res.json({
-      userId: userId,
-      connected: isConnected
-    });
-  } catch (error) {
-    console.error('Error checking connection status:', errorSummary(error));
-    res.status(500).json({
-      error: 'Failed to check connection status'
     });
   }
 });

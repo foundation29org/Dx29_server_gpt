@@ -1,19 +1,36 @@
 'use strict';
 
 // Modo avanzado del diagnóstico: el usuario que no queda convencido con la respuesta
-// de Sol puede pedir otra a Claude Fable 5.2 (77 % de acierto en el primer puesto
-// frente a 67 % de Sol en los 210 casos reales de narrative_v2, nov-2026).
+// de Sol puede pedir otra a Claude Opus 5.6 (73 % de acierto en el primer puesto frente
+// a 65 % de Sol en los 210 casos reales de narrative_v2, y 79 % frente a 70 % en 250
+// casos con imágenes; dic-2026). Hasta el 23-dic-2026 era Claude Fable 5.2.
 //
 // Se ofrece tras un voto negativo o desde un botón, y antes se pregunta por qué no
 // convenció la primera respuesta, con motivos cerrados (sin texto libre). El motivo se
-// guarda para analizarlo, pero no se pasa al modelo: Fable se evaluó con el mismo
+// guarda para analizarlo, pero no se pasa al modelo: Claude se evaluó con el mismo
 // prompt que Sol y sin ese contexto.
 //
 // Activo en la web de DxGPT (también la versión EU); de momento no en SaludGPT. Los
 // clientes de la API no lo tienen (no está en la página de precios): se distinguen por
 // el producto de APIM. Una vez por caso: lo controla el cliente.
 
-const ADVANCED_DIAGNOSE_MODEL = 'claudefable52';
+const config = require('../config');
+
+// Despliegue en Foundry -> clave con la que se guardan costes, votos y casos. Sale del
+// despliegue configurado para que, al cambiarlo, el precio y las estadísticas vayan con él.
+// Un modelo nuevo hay que añadirlo aquí, en costUtils y en los enum de models/costTracking.
+const ADVANCED_MODEL_KEYS = {
+  'claude-opus-5-6': 'claudeopus56',
+  'claude-fable-5-2': 'claudefable52'
+};
+const ADVANCED_DIAGNOSE_MODEL = ADVANCED_MODEL_KEYS[config.AZURE_CLAUDE?.deployment] || 'claudeopus56';
+
+// ¿El voto es sobre resultados del modo avanzado? El cliente lleva escrita una de estas claves,
+// que puede no ser la del modelo en uso (web sin recargar o vuelta a Fable en el servidor). Por
+// eso solo dice que el voto es del modo avanzado; el modelo lo pone el servidor.
+function isAdvancedModelKey(model) {
+  return Object.values(ADVANCED_MODEL_KEYS).includes(model);
+}
 
 const ADVANCED_REASONS = [
   'missing_suspected', // no aparece lo que sospecho
@@ -57,7 +74,7 @@ const WEB_APIM_PRODUCTS = new Set([
 ]);
 
 // Webs que aún no lo tienen. SaludGPT (Aragón), hasta que apruebe que los casos se
-// procesen con Claude Fable, que hoy corre en infraestructura de Anthropic y puede
+// procesen con Claude, que hoy corre en infraestructura de Anthropic y puede
 // procesarse fuera de la UE (12-nov-2026). Para activarlo: quitarlo de aquí, volver a
 // poner su producto en WEB_APIM_PRODUCTS y quitarlo también en el cliente
 // (ADVANCED_EXCLUDED_TENANT_PREFIXES en undiagnosed-page.component.ts).
@@ -94,6 +111,7 @@ function advancedMeta(data) {
 
 module.exports = {
   ADVANCED_DIAGNOSE_MODEL,
+  isAdvancedModelKey,
   WEB_APIM_PRODUCTS,
   ADVANCED_EXCLUDED_TENANT_PREFIXES,
   ADVANCED_REASONS,

@@ -1,13 +1,13 @@
 'use strict';
 
-// Llamadas a Claude (claude-fable-5-2) desplegado en Microsoft Foundry, con el SDK
+// Llamadas a Claude (claude-opus-5-6) desplegado en Microsoft Foundry, con el SDK
 // oficial de Anthropic para Foundry. Solo lo usa el modo avanzado del diagnóstico.
 //
 // Recibe el mismo prompt y las mismas imágenes que Sol, y devuelve la respuesta con la
 // forma de Azure OpenAI ({ data: { choices, usage } }) para que helpDiagnose la trate
 // igual: parseo, anonimización, traducción, coste y guardado.
 //
-// El despliegue claude-fable-5-2 de dxgptbot es Global Standard, versión 1 («Hosted on
+// El despliegue claude-opus-5-6 de dxgptbot es Global Standard, versión 1 («Hosted on
 // Anthropic infrastructure» según Microsoft): a diferencia de Sol (Data Zone Standard,
 // UE), los datos pueden procesarse fuera de la zona de la UE.
 
@@ -85,7 +85,7 @@ async function callClaudeDiagnosis(prompt, { images = [], dataRequest = {} } = {
   try {
     content = userContent(prompt, images);
   } catch (error) {
-    // Imagen demasiado grande: no se llama a Fable, pero queda en App Insights (y en el
+    // Imagen demasiado grande: no se llama a Claude, pero queda en App Insights (y en el
     // informe diario como call_image_too_large)
     insights.trackEvent('AdvancedDiagnosisCall', {
       model: String(deployment),
@@ -151,7 +151,7 @@ async function callClaudeDiagnosis(prompt, { images = [], dataRequest = {} } = {
     myuuid: String(dataRequest.myuuid || '')
   });
 
-  // Los filtros de Fable pueden negarse a responder (200 con stop_reason «refusal»)
+  // Los filtros de Claude pueden negarse a responder (200 con stop_reason «refusal»)
   if (message.stop_reason === 'refusal') {
     const refusal = new Error('The advanced model declined to answer this case');
     refusal.code = 'ADVANCED_MODEL_REFUSED';
