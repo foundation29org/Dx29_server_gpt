@@ -69,6 +69,45 @@ function validateQuestionsFeedbackData(data) {
   return errors;
 }
 
+// Etiquetas de formato que se conservan en answerHtml, sin atributos. Todo lo demás (img, script,
+// style, iframe, svg, form…) se quita: una imagen remota en el HTML guardado podría sacar datos
+// en su URL el día que algo lo muestre.
+const ANSWER_HTML_ALLOWED_TAGS = new Set([
+  'p', 'br', 'hr', 'div', 'span', 'strong', 'b', 'em', 'i', 'u', 'sup', 'sub', 'small',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote', 'pre', 'code',
+  'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a'
+]);
+
+function escapeHtmlAttribute(value) {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/**
+ * Limpia el HTML de la respuesta en una sola pasada (lineal: antes una expresión con
+ * [\s\S]*? tardaba segundos con muchos «<script» sin cerrar). Cada etiqueta se sustituye por
+ * su versión sin atributos si está en la lista, o se quita; los «<» sueltos se escapan.
+ * En los enlaces solo se conserva un href http(s).
+ */
+function sanitizeAnswerHtml(html) {
+  if (!html || typeof html !== 'string') return html;
+  return html.replace(/<[^<>]*>?/g, (tag) => {
+    const match = /^<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^<>]*)>$/.exec(tag);
+    // Comentarios y declaraciones (<!-- … -->, <!DOCTYPE …>) se quitan
+    if (/^<!.*>$/s.test(tag)) return '';
+    if (!match) return tag.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const [, closing, rawName, attributes] = match;
+    const name = rawName.toLowerCase();
+    if (!ANSWER_HTML_ALLOWED_TAGS.has(name)) return '';
+    if (closing) return `</${name}>`;
+    if (name !== 'a') return `<${name}>`;
+    const href = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+))/i.exec(attributes);
+    const url = href ? (href[1] ?? href[2] ?? href[3] ?? '').trim() : '';
+    return /^https?:\/\//i.test(url)
+      ? `<a href="${escapeHtmlAttribute(url)}" rel="noopener noreferrer">`
+      : '<a>';
+  });
+}
+
 function sanitizeQuestionsFeedbackData(data) {
   const sanitizeText = (text) => {
     if (!text) return text;
@@ -77,12 +116,6 @@ function sanitizeQuestionsFeedbackData(data) {
       .replace(/(\{|\}|\||\\)/g, '')
       .replace(/prompt:|system:|assistant:|user:/gi, '')
       .trim();
-  };
-
-  const sanitizeHtml = (html) => {
-    if (!html || typeof html !== 'string') return html;
-    // Eliminar etiquetas <script> peligrosas manteniendo el resto del HTML
-    return html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
   };
 
   let fileNames = data.fileNames;
@@ -104,7 +137,7 @@ function sanitizeQuestionsFeedbackData(data) {
     comments: sanitizeText(data.comments),
     email: data.email ? data.email.trim().toLowerCase() : undefined,
     question: sanitizeText(data.question),
-    answerHtml: sanitizeHtml(data.answerHtml),
+    answerHtml: sanitizeAnswerHtml(data.answerHtml),
     model: data.model ? data.model.trim() : undefined,
     fileNames: typeof fileNames === 'string' ? fileNames : undefined,
     references: typeof references === 'string' ? references : undefined
@@ -182,7 +215,8 @@ async function sendQuestionsFeedback(req, res) {
 
 module.exports = {
   sendQuestionsFeedback,
-  sanitizeQuestionsFeedbackData
+  sanitizeQuestionsFeedbackData,
+  sanitizeAnswerHtml
 };
 
 

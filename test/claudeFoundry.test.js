@@ -8,11 +8,11 @@ function stubModule(modulePath, exports) {
   require.cache[resolvedPath] = { id: resolvedPath, filename: resolvedPath, loaded: true, exports };
 }
 
-// El adaptador de Claude en Foundry: qué se pide a Fable y cómo vuelve la respuesta
+// El adaptador de Claude en Foundry: qué se pide a Claude y cómo vuelve la respuesta
 // con la forma de Azure OpenAI que espera helpDiagnose.
 const config = {
   AZURE_OPENAI_TIMEOUT_MS: 180000,
-  AZURE_CLAUDE: { resource: 'dxgptbot', apiKey: 'test-key', deployment: 'claude-fable-5-2', effort: 'low', maxTokens: 12000 }
+  AZURE_CLAUDE: { resource: 'dxgptbot', apiKey: 'test-key', deployment: 'claude-opus-5-6', effort: 'low', maxTokens: 12000 }
 };
 const state = { clients: [], requests: [], events: [], reply: null };
 
@@ -45,7 +45,7 @@ function reset(reply) {
   resetClaudeClientForTests();
 }
 
-test('Fable gets the prompt with low effort, and the answer comes back as choices with usage', async () => {
+test('Claude gets the prompt with low effort, and the answer comes back as choices with usage', async () => {
   reset(async () => ({
     content: [
       { type: 'thinking', thinking: '...' },
@@ -60,7 +60,7 @@ test('Fable gets the prompt with low effort, and the answer comes back as choice
 
   assert.deepEqual(state.clients[0], { resource: 'dxgptbot', apiKey: 'test-key', maxRetries: 1, timeout: 180000 });
   assert.deepEqual(state.requests[0], {
-    model: 'claude-fable-5-2',
+    model: 'claude-opus-5-6',
     max_tokens: 12000,
     thinking: { type: 'adaptive' },
     output_config: { effort: 'low' },
@@ -99,7 +99,7 @@ test('an image over Claude\'s 5 MB base64 limit is rejected before calling, with
     { code: 'ADVANCED_IMAGE_TOO_LARGE' }
   );
   assert.equal(state.requests.length, 0);
-  // Queda en App Insights aunque no se llame a Fable
+  // Queda en App Insights aunque no se llame a Claude
   assert.equal(state.events.length, 1);
   assert.equal(state.events[0].name, 'AdvancedDiagnosisCall');
   assert.equal(state.events[0].properties.status, 'image_too_large');
@@ -119,7 +119,7 @@ test('a request that can never pass is not offered for retry; quota and server e
   }
 });
 
-test('a refusal from Fable is an error with its own code', async () => {
+test('a refusal from Claude is an error with its own code', async () => {
   reset(async () => ({ content: [], stop_reason: 'refusal', usage: { input_tokens: 0, output_tokens: 0 } }));
   await assert.rejects(callClaudeDiagnosis('the case'), { code: 'ADVANCED_MODEL_REFUSED' });
 });

@@ -170,7 +170,7 @@ async function processAIRequest(data, requestInfo = null, model = defaultModel) 
 
 // Función interna que contiene toda la lógica de procesamiento
 async function processAIRequestInternal(data, requestInfo = null, model = defaultModel, userId = null) {
-  // Modo avanzado (Claude Fable 5.2): lo decide el servidor tras comprobar los límites
+  // Modo avanzado (Claude Opus 5.6): lo decide el servidor tras comprobar los límites
   // en handleDiagnoseOrAsk; fuera de local el cliente no puede elegir otro modelo.
   const advanced = isAdvancedRequest(data);
   model = advanced ? ADVANCED_DIAGNOSE_MODEL : resolveDiagnoseModel(model);
@@ -594,7 +594,9 @@ ${medicalQuestionForModel}
           basePrompt: generalMedicalPrompt,
           detectedLanguage,
           timezone: data.timezone,
-          dataRequest
+          dataRequest,
+          // Sin anonimizar no se sabe si lleva datos personales: no sale a Perplexity
+          allowPerplexity: canStoreQuestionText
         });
         const generalElapsedMs = Date.now() - generalStartMs;
         data.model = selectedModel || modelType;
@@ -1688,17 +1690,6 @@ ${medicalQuestionForModel}
     if (userId) {
       await pubsubService.sendProgress(userId, 'finalizing', 'Finalizing diagnosis...', 95);
     }
-    if (parsedResponse.length > 0 && queryType === 'diagnostic') {
-      const f29LiveEventService = require('./f29LiveEventService');
-      void f29LiveEventService.notifyDiagnosisFinished({
-        countryCode: data.countryCode || '',
-        countryName: data.countryName || '',
-        timezone: data.timezone || '',
-        tenantId: data.tenantId || '',
-      }).catch((err) => {
-        console.warn('F29 live event failed:', err.message || err);
-      });
-    }
     let diseasesList = [];
     if (parsedResponse.length > 0) {
       diseasesList = parsedResponse;
@@ -1864,8 +1855,8 @@ function validateDiagnoseRequest(data) {
     errors.push({ field: 'myuuid', reason: 'Must be a valid UUID v4' });
   }
 
-  if (data.timezone !== undefined && data.timezone !== '' && typeof data.timezone !== 'string') {
-    errors.push({ field: 'timezone', reason: 'Must be a string' });
+  if (data.timezone !== undefined && data.timezone !== '' && (typeof data.timezone !== 'string' || data.timezone.length > 64)) {
+    errors.push({ field: 'timezone', reason: 'Must be a string of up to 64 characters' });
   }
 
   if (data.lang !== undefined) {
@@ -1891,6 +1882,7 @@ function validateDiagnoseRequest(data) {
       errors.push({ field: 'iframeParams', reason: 'Must be an object' });
     } else {
       // Validar campos específicos de iframeParams
+      // id_paciente se admite para no dar 400, pero sanitizeIframeParams lo descarta
       const validFields = ['centro', 'ambito', 'especialidad', 'turno', 'servicio', 'id_paciente'];
 
       for (const field in data.iframeParams) {

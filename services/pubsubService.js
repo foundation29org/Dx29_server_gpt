@@ -1,7 +1,6 @@
 const { WebPubSubServiceClient } = require('@azure/web-pubsub');
 const config = require('../config');
 const insights = require('./insights');
-const { errorSummary } = require('./errorSummary');
 
 class PubSubService {
   constructor() {
@@ -11,11 +10,12 @@ class PubSubService {
     );
   }
 
-  // Generar token de acceso para cliente
+  // Generar token de acceso para cliente. Sin roles: el servidor solo usa sendToUser, y con
+  // sendToGroup/joinLeaveGroup un cliente podía usar el hub para hablar con otros clientes.
   async getClientAccessToken(userId, expirationTimeInMinutes = 60) {
     const token = await this.client.getClientAccessToken({
       userId: userId,
-      roles: ['webpubsub.sendToGroup', 'webpubsub.joinLeaveGroup'],
+      roles: [],
       expirationTimeInMinutes: expirationTimeInMinutes
     });
     return token;
@@ -95,26 +95,6 @@ class PubSubService {
         operation: 'pubsub.sendError',
         myuuid: userId
       });
-    }
-  }
-
-  // Verificar si un usuario está conectado
-  async isUserConnected(userId) {
-    try {
-      const response = await this.client.userExists(userId);
-      return response;
-    } catch (error) {
-      console.error(`Error checking if user ${userId} is connected:`, errorSummary(error));
-      return false;
-    }
-  }
-
-  // Cerrar conexión de un usuario
-  async closeUserConnection(userId, reason = 'Process completed') {
-    try {
-      await this.client.closeUserConnections(userId, reason);
-    } catch (error) {
-      console.error(`Error closing connection for user ${userId}:`, errorSummary(error));
     }
   }
 }

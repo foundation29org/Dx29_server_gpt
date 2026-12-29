@@ -4,6 +4,7 @@
 'use strict'
 
 const express = require('express');
+const sanitizeInput = require('./middlewares/sanitizeInput');
 const compression = require('compression');
 const bodyParser = require('body-parser');
 const { correlationMiddleware } = require('./services/requestCorrelation');
@@ -34,6 +35,8 @@ if (isLocal) {
 const MAX_BODY_SIZE = '5mb';
 app.use(bodyParser.urlencoded({ limit: MAX_BODY_SIZE, extended: false }));
 app.use(bodyParser.json({ limit: MAX_BODY_SIZE }));
+// quita claves "$..." de body, query y params: evita inyeccion de operadores de MongoDB
+app.use(sanitizeInput);
 
 
 // API y //rutas

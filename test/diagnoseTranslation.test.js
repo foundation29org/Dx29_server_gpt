@@ -167,7 +167,6 @@ stubModule('../services/locationContext', {
   withLocationContext: (text) => text
 });
 stubModule('../services/medicalQuestionService', { answerMedicalQuestion: async () => ({}) });
-stubModule('../services/f29LiveEventService', { notifyDiagnosisFinished: async () => {} });
 
 const { processAIRequestInternal } = require('../services/helpDiagnose');
 

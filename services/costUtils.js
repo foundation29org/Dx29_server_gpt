@@ -51,6 +51,11 @@ const PRICING = {
     output: 0.010     // $10.00 per 1M tokens
   },
   // Modo avanzado del diagnóstico (Microsoft Foundry, precio de lista de Anthropic)
+  claudeopus56: {
+    input: 0.004,     // $4.00 per 1M tokens
+    output: 0.020     // $20.00 per 1M tokens
+  },
+  // El anterior (12-nov a 23-dic-2026); se queda por si hay que volver a él
   claudefable52: {
     input: 0.008,     // $8.00 per 1M tokens
     output: 0.040     // $40.00 per 1M tokens
@@ -91,6 +96,8 @@ const PRICING_ALIASES = {
   'gpt-5.6-terra': 'gpt56terra',
   gpt61sol: 'gpt61sol',
   'gpt-6.1-sol': 'gpt61sol',
+  claudeopus56: 'claudeopus56',
+  'claude-opus-5-6': 'claudeopus56',
   claudefable52: 'claudefable52',
   'claude-fable-5-2': 'claudefable52',
   gpt56luna: 'gpt56luna',
