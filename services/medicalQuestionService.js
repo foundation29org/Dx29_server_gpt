@@ -833,17 +833,24 @@ IMPORTANT:
  * Orquestador principal para responder preguntas médicas educativas con citas verificadas.
  * Por defecto usa 'search-azure' (3 pasos: Perplexity Search API + Azure OpenAI multi-región gpt-6.1-sol)
  * y hace fallback automático a 'azure-responses' (100% Azure OpenAI multi-región) si Perplexity Search API falla.
+ * Con allowPerplexity: false va directo a 'azure-responses': se usa cuando la pregunta no se pudo
+ * anonimizar, para que un texto que puede llevar datos personales no salga a otro proveedor.
  */
 async function answerMedicalQuestion({
   questionText,
   basePrompt,
   detectedLanguage,
   timezone,
-  dataRequest
+  dataRequest,
+  allowPerplexity = true
 }) {
   const model = DEFAULT_MEDICAL_QA_MODEL;
   const queryModel = DEFAULT_MEDICAL_QA_MODEL;
   const reasoningEffort = DEFAULT_MEDICAL_QA_REASONING_EFFORT;
+
+  if (!allowPerplexity) {
+    return answerWithAzureResponsesWebSearch({ basePrompt, detectedLanguage, timezone, model });
+  }
 
   // 'search-azure' con fallback automático a 'azure-responses' si falla Perplexity Search API
   try {
