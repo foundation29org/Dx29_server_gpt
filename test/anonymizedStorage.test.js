@@ -40,6 +40,7 @@ function reset({ anonymize, intent }) {
   state.blobs = [];
   state.sessions = [];
   state.errors = [];
+  state.questions = [];
   state.sessionSaved = new Promise((resolve) => { state.resolveSession = resolve; });
 }
 
@@ -115,7 +116,10 @@ stubModule('../services/locationContext', {
   withLocationContext: (text) => text
 });
 stubModule('../services/medicalQuestionService', {
-  answerMedicalQuestion: async () => ({ medicalAnswer: 'Respuesta educativa.', sonarData: null, model: 'gpt61sol', usage: null })
+  answerMedicalQuestion: async (args) => {
+    state.questions.push(args);
+    return { medicalAnswer: 'Respuesta educativa.', sonarData: null, model: 'gpt61sol', usage: null };
+  }
 });
 
 const { processAIRequestInternal } = require('../services/helpDiagnose');
@@ -254,4 +258,13 @@ test('pregunta médica: con datos personales la sesión guarda la versión tapad
 
   assert.equal(state.sessions[0].question.originalText, 'Paciente **********, teléfono ***********, fiebre y tos.');
   assertNoPersonalData(state.sessions[0]);
+});
+
+test('pregunta médica: solo se usa Perplexity si la pregunta se pudo anonimizar', async () => {
+  for (const [name, allowed] of [['empty', false], ['personalInfo', true], ['noPersonalInfo', true]]) {
+    reset({ anonymize: anonymizer[name], intent: EXPLAIN });
+    await processAIRequestInternal(request({ flow: 'ask' }), null, 'gpt61sol');
+    assert.equal(state.questions.length, 1);
+    assert.equal(state.questions[0].allowPerplexity, allowed, name);
+  }
 });

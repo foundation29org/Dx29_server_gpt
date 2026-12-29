@@ -594,7 +594,9 @@ ${medicalQuestionForModel}
           basePrompt: generalMedicalPrompt,
           detectedLanguage,
           timezone: data.timezone,
-          dataRequest
+          dataRequest,
+          // Sin anonimizar no se sabe si lleva datos personales: no sale a Perplexity
+          allowPerplexity: canStoreQuestionText
         });
         const generalElapsedMs = Date.now() - generalStartMs;
         data.model = selectedModel || modelType;
