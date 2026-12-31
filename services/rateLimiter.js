@@ -132,6 +132,30 @@ const externalLimiter = rateLimit({
     }
 });
 
+// Tope por IP para el tráfico externo. externalLimiter cuenta por myuuid, que lo pone quien llama:
+// cambiándolo en cada petición, el límite no se alcanzaba nunca. Va alto porque un hospital entero
+// puede salir por la misma IP.
+const externalIpLimiter = rateLimit({
+    windowMs: 1 * 60 * 1000, // 1 minuto
+    max: 1000,
+    message: {
+        success: false,
+        message: 'Too many requests, please try again later.'
+    },
+    keyGenerator: function (req) {
+        return `external_ip_${clientIp(req)}`;
+    },
+    handler: (req, res, next, options) => {
+        insights.error({
+            message: 'Too many requests',
+            limiter: 'external_ip',
+            tenantId: getHeader(req, 'x-tenant-id'),
+            ip: clientIp(req)
+        });
+        res.status(429).json(options.message);
+    }
+});
+
 // Middleware inteligente que selecciona el rate limiter apropiado
 const smartLimiter = (req, res, next) => {
     // Docker eval (NODE_ENV=local): una sola IP NAT, 2 HTTP por caso
@@ -155,7 +179,8 @@ const smartLimiter = (req, res, next) => {
         // - Con tenantId + myuuid: 200/min por sesión
         // - Con solo tenantId: 200/min por tenant
         // - Sin tenantId: 200/min por IP
-        return externalLimiter(req, res, next);
+        // Antes, 1000/min por IP sea cual sea el myuuid (externalIpLimiter)
+        return externalIpLimiter(req, res, (err) => (err ? next(err) : externalLimiter(req, res, next)));
     }
 };
 
@@ -189,5 +214,6 @@ module.exports = {
     needsLimiter,
     healthLimiter,
     smartLimiter,
-    externalLimiter
+    externalLimiter,
+    externalIpLimiter
 };

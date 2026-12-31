@@ -1,5 +1,6 @@
 const serviceEmail = require('./email');
 const insights = require('./insights');
+const { isEmail } = require('./emailFormat');
 const Generalfeedback = require('../models/generalfeedback');
 const { resolveDiagnoseModel } = require('./aiUtils');
 
@@ -25,7 +26,7 @@ function validateGeneralFeedbackData(data) {
         userType: (val) => typeof val === 'string' && val.length < 100,
         moreFunct: (val) => typeof val === 'string' && val.length < 1000,
         freeText: (val) => !val || (typeof val === 'string' && val.length < 2000),
-        email: (val) => !val || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)
+        email: (val) => !val || isEmail(val)
       };
       for (const [field, validator] of Object.entries(formFields)) {
         if (field === 'freeText' || field === 'email') {

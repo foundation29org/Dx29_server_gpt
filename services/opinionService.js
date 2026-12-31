@@ -1,4 +1,5 @@
 const insights = require('./insights');
+const { errorSummary } = require('./errorSummary');
 const OpinionStats = require('../models/opinionstats');
 const serviceEmail = require('./email');
 const { resolveDiagnoseModel } = require('./aiUtils');
@@ -175,7 +176,8 @@ async function opinion(req, res) {
     insights.error(infoError, trace);
     console.error("[ERROR] opinion responded with status: " + e)
     let lang = req.body.lang ? req.body.lang : 'en';
-    serviceEmail.sendMailError(lang, req.body.value, e)
+    // Sin req.body.value: es el caso clínico, y el correo no es sitio para él
+    serviceEmail.sendMailError(lang, { operation: 'opinion', myuuid: trace.myuuid, tenantId, subscriptionId }, errorSummary(e))
       .then(response => { })
       .catch(response => {
         insights.error(response);
