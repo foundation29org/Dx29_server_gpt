@@ -57,7 +57,7 @@
   },
   "overrides": {
     "express-handlebars": {
-      "glob": "^14.0.5"
+      "glob": "^15.0.14"
     },
     "@opentelemetry/instrumentation-http": "^0.222.0"
   }
