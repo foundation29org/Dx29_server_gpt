@@ -132,6 +132,32 @@ const externalLimiter = rateLimit({
     }
 });
 
+// Tope por IP para el tráfico externo, además de externalLimiter. Hace falta porque externalLimiter
+// cuenta por myuuid, y ese valor lo pone quien llama: enviando uno nuevo en cada petición, cada una
+// estrena contador y nunca se llega al límite.
+// 300/min: un hospital entero puede salir por la misma IP, así que va holgado. En diciembre de 2026,
+// entre todos los usuarios juntos el pico real fue de unas 110 peticiones por minuto.
+const externalIpLimiter = rateLimit({
+    windowMs: 1 * 60 * 1000, // 1 minuto
+    max: 300,
+    message: {
+        success: false,
+        message: 'Too many requests, please try again later.'
+    },
+    keyGenerator: function (req) {
+        return `external_ip_${clientIp(req)}`;
+    },
+    handler: (req, res, next, options) => {
+        insights.error({
+            message: 'Too many requests',
+            limiter: 'external_ip',
+            tenantId: getHeader(req, 'x-tenant-id'),
+            ip: clientIp(req)
+        });
+        res.status(429).json(options.message);
+    }
+});
+
 // Middleware inteligente que selecciona el rate limiter apropiado
 const smartLimiter = (req, res, next) => {
     // Docker eval (NODE_ENV=local): una sola IP NAT, 2 HTTP por caso
@@ -150,12 +176,17 @@ const smartLimiter = (req, res, next) => {
         // Tráfico interno DxGPT - usa needsLimiter (100/15min por IP)
         return needsLimiter(req, res, next);
     } else {
-        // Cualquier otro caso (tenants externos, sin tenantId, etc.) - usa externalLimiter
-        // externalLimiter maneja automáticamente:
+        // Cualquier otro caso (tenants externos, sin tenantId, etc.): dos límites seguidos.
+        // 1. externalIpLimiter: 300/min por IP, sea cual sea el myuuid
+        // 2. externalLimiter:
         // - Con tenantId + myuuid: 200/min por sesión
         // - Con solo tenantId: 200/min por tenant
         // - Sin tenantId: 200/min por IP
-        return externalLimiter(req, res, next);
+        return externalIpLimiter(req, res, (err) => {
+            if (err) return next(err);
+            // La IP no ha llegado a su tope: ahora se mira el de la sesión
+            return externalLimiter(req, res, next);
+        });
     }
 };
 
@@ -189,5 +220,6 @@ module.exports = {
     needsLimiter,
     healthLimiter,
     smartLimiter,
-    externalLimiter
+    externalLimiter,
+    externalIpLimiter
 };

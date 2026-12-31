@@ -3,6 +3,7 @@
 'use strict'
 
 // add the user model
+const { isEmail } = require('../../services/emailFormat')
 const Support = require('../../models/support')
 const serviceEmail = require('../../services/email')
 const insights = require('../../services/insights')
@@ -20,8 +21,7 @@ function isValidSupportData(data) {
 	if (!requiredFields.every(field => data.hasOwnProperty(field))) return false;
   
 	// Validar email
-	const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-	if (!emailRegex.test(data.email)) return false;
+	if (!isEmail(data.email)) return false;
   
 	// Validar userName
 	if (typeof data.userName !== 'string' || 

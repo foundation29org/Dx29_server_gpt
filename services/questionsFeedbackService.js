@@ -1,4 +1,5 @@
 const insights = require('./insights');
+const { isEmail } = require('./emailFormat');
 const QuestionsFeedback = require('../models/questionsfeedback');
 
 function getHeader(req, name) {
@@ -36,7 +37,7 @@ function validateQuestionsFeedbackData(data) {
   }
 
   // El cliente manda email '' cuando el usuario no lo rellena: equivale a "sin email".
-  if (data.email !== undefined && data.email !== '' && (typeof data.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email))) {
+  if (data.email !== undefined && data.email !== '' && !isEmail(data.email)) {
     errors.push({ field: 'email', reason: 'Invalid email' });
   }
 
@@ -91,7 +92,7 @@ function escapeHtmlAttribute(value) {
 function sanitizeAnswerHtml(html) {
   if (!html || typeof html !== 'string') return html;
   return html.replace(/<[^<>]*>?/g, (tag) => {
-    const match = /^<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^<>]*)>$/.exec(tag);
+    const match = /^<(\/?)([a-zA-Z][a-zA-Z0-9]*)(?![a-zA-Z0-9])([^<>]*)>$/.exec(tag);
     // Comentarios y declaraciones (<!-- … -->, <!DOCTYPE …>) se quitan
     if (/^<!.*>$/s.test(tag)) return '';
     if (!match) return tag.replace(/</g, '&lt;').replace(/>/g, '&gt;');
