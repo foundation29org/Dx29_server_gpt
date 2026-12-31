@@ -55,8 +55,8 @@ test('an external caller cannot avoid the limit by changing myuuid', async () =>
     req.end(JSON.stringify({ myuuid: 'sesion-' + i }));
   });
   try {
-    const codes = await Promise.all(Array.from({ length: 1010 }, (_, i) => post(i, '203.0.113.9')));
-    assert.equal(codes.filter((code) => code === 200).length, 1000);
+    const codes = await Promise.all(Array.from({ length: 310 }, (_, i) => post(i, '203.0.113.9')));
+    assert.equal(codes.filter((code) => code === 200).length, 300);
     assert.equal(codes.filter((code) => code === 429).length, 10);
     assert.equal(await post(0, '203.0.113.10'), 200);
   } finally {
