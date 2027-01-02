@@ -126,7 +126,7 @@ const PUBLIC_PROCESSING_ERROR_CODES = new Set([
   'ADVANCED_MODEL_UNAVAILABLE', // se puede reintentar
   'ADVANCED_MODEL_REFUSED', // el modelo se negó con este caso
   'ADVANCED_MODEL_REJECTED', // petición que no va a pasar reintentando (400, configuración)
-  'ADVANCED_IMAGE_TOO_LARGE' // alguna imagen pasa del límite de Claude
+  'ADVANCED_IMAGE_TOO_LARGE' // alguna imagen pasa del límite de Claude y no se pudo reducir
 ]);
 
 function processingErrorCode(error) {

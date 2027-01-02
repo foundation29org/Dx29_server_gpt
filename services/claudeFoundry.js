@@ -3,9 +3,10 @@
 // Llamadas a Claude (claude-opus-5-6) desplegado en Microsoft Foundry, con el SDK
 // oficial de Anthropic para Foundry. Solo lo usa el modo avanzado del diagnóstico.
 //
-// Recibe el mismo prompt y las mismas imágenes que Sol, y devuelve la respuesta con la
-// forma de Azure OpenAI ({ data: { choices, usage } }) para que helpDiagnose la trate
-// igual: parseo, anonimización, traducción, coste y guardado.
+// Recibe el mismo prompt y las mismas imágenes que Sol (reducidas solo si pasan del límite
+// de tamaño de Claude), y devuelve la respuesta con la forma de Azure OpenAI
+// ({ data: { choices, usage } }) para que helpDiagnose la trate igual: parseo,
+// anonimización, traducción, coste y guardado.
 //
 // El despliegue claude-opus-5-6 de dxgptbot es Global Standard, versión 1 («Hosted on
 // Anthropic infrastructure» según Microsoft): a diferencia de Sol (Data Zone Standard,
@@ -13,6 +14,7 @@
 
 const config = require('../config');
 const insights = require('./insights');
+const { shrinkImageForClaude } = require('./claudeImageShrink');
 
 let cachedClient = null;
 
@@ -42,26 +44,44 @@ function getClient() {
 }
 
 // Claude rechaza (400) cada imagen cuyo base64 pase de 5 MB; DxGPT acepta imágenes de
-// hasta 20 MB para Sol. Se comprueba antes de llamar, sin gastar nada.
+// hasta 20 MB para Sol. Las que se pasan se reducen antes de llamar.
 const MAX_IMAGE_BASE64_BYTES = 5 * 1024 * 1024;
+
+// La imagen reducida, o el error que el cliente muestra como «pesa demasiado» si no se puede.
+async function shrinkOrReject(base64) {
+  let shrunk = null;
+  let cause = null;
+  try {
+    shrunk = await shrinkImageForClaude(base64, MAX_IMAGE_BASE64_BYTES);
+  } catch (error) {
+    cause = error;
+  }
+  if (shrunk) return shrunk;
+  const tooLarge = new Error(`Image larger than the advanced model accepts (${base64.length} base64 bytes)`, { cause });
+  tooLarge.code = 'ADVANCED_IMAGE_TOO_LARGE';
+  tooLarge.phase = 'ai_call';
+  tooLarge.base64Bytes = base64.length;
+  tooLarge.shrinkError = cause ? String(cause.message || cause).slice(0, 180) : 'still_too_large';
+  throw tooLarge;
+}
 
 // Las imágenes llegan como data URL (loadImageDataUrls). Claude las quiere en base64 con
 // su tipo; el texto va primero, como en la petición de Sol.
-function userContent(prompt, images) {
+async function userContent(prompt, images) {
   const blocks = [{ type: 'text', text: prompt }];
+  let shrunkCount = 0;
+  // De una en una: descomprimir varias fotos grandes a la vez gastaría mucha memoria
   for (const image of images || []) {
     const match = /^data:(image\/(?:jpeg|png|gif|webp));base64,(.+)$/s.exec(image?.url || '');
     if (!match) continue;
-    if (match[2].length > MAX_IMAGE_BASE64_BYTES) {
-      const tooLarge = new Error(`Image larger than the advanced model accepts (${match[2].length} base64 bytes)`);
-      tooLarge.code = 'ADVANCED_IMAGE_TOO_LARGE';
-      tooLarge.phase = 'ai_call';
-      tooLarge.base64Bytes = match[2].length;
-      throw tooLarge;
+    let [, mediaType, data] = match;
+    if (data.length > MAX_IMAGE_BASE64_BYTES) {
+      ({ mediaType, data } = await shrinkOrReject(data));
+      shrunkCount += 1;
     }
-    blocks.push({ type: 'image', source: { type: 'base64', media_type: match[1], data: match[2] } });
+    blocks.push({ type: 'image', source: { type: 'base64', media_type: mediaType, data } });
   }
-  return blocks.length === 1 ? prompt : blocks;
+  return { content: blocks.length === 1 ? prompt : blocks, shrunkCount };
 }
 
 // Si vale la pena que el usuario lo vuelva a intentar: cuota (429), errores del servicio
@@ -82,17 +102,19 @@ function textOf(message) {
 async function callClaudeDiagnosis(prompt, { images = [], dataRequest = {} } = {}) {
   const { deployment, maxTokens, effort } = claudeConfig();
   let content;
+  let shrunkCount;
   try {
-    content = userContent(prompt, images);
+    ({ content, shrunkCount } = await userContent(prompt, images));
   } catch (error) {
-    // Imagen demasiado grande: no se llama a Claude, pero queda en App Insights (y en el
-    // informe diario como call_image_too_large)
+    // Imagen demasiado grande que no se pudo reducir: no se llama a Claude, pero queda en
+    // App Insights (y en el informe diario como call_image_too_large)
     insights.trackEvent('AdvancedDiagnosisCall', {
       model: String(deployment),
       ok: 'false',
       status: 'image_too_large',
       imageCount: String((images || []).length),
       imageBase64Bytes: String(error.base64Bytes || ''),
+      shrinkError: String(error.shrinkError || ''),
       tenantId: String(dataRequest.tenantId || ''),
       myuuid: String(dataRequest.myuuid || '')
     });
@@ -122,6 +144,7 @@ async function callClaudeDiagnosis(prompt, { images = [], dataRequest = {} } = {
       requestId: String(error?.requestID || stream?.request_id || ''),
       durationMs: String(Date.now() - startedAt),
       imageCount: String((images || []).length),
+      imagesShrunk: String(shrunkCount),
       tenantId: String(dataRequest.tenantId || ''),
       myuuid: String(dataRequest.myuuid || '')
     });
@@ -147,6 +170,7 @@ async function callClaudeDiagnosis(prompt, { images = [], dataRequest = {} } = {
     requestId: String(stream?.request_id || message._request_id || ''),
     durationMs: String(Date.now() - startedAt),
     imageCount: String((images || []).length),
+    imagesShrunk: String(shrunkCount),
     tenantId: String(dataRequest.tenantId || ''),
     myuuid: String(dataRequest.myuuid || '')
   });
