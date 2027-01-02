@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 
 const {
   instrumentationOptions,
-  isUntrackedDependency
+  isUntrackedDependency,
+  redactPermalinkSpan
 } = require('../services/telemetryInstrumentation');
 
 test('drops internal Azure calls and keeps external services as dependencies', () => {
@@ -42,4 +43,31 @@ test('keeps incoming requests and turns off SDK and database spans', () => {
   }
   // Cada llamada devuelve un objeto nuevo: el SDK puede modificarlo sin efectos.
   assert.notEqual(instrumentationOptions(), options);
+});
+
+test('removes the permalink id from the request spans and leaves the rest alone', () => {
+  const run = (name, attributes) => {
+    const span = {
+      name,
+      attributes: { ...attributes },
+      setAttribute(key, value) { this.attributes[key] = value; },
+      updateName(value) { this.name = value; }
+    };
+    instrumentationOptions().http.applyCustomAttributesOnSpan(span);
+    return span;
+  };
+
+  const permalink = run('GET /api/internal/permalink/abc123', {
+    'http.url': 'https://dxgpt.app/api/internal/permalink/abc123?x=1',
+    'http.target': '/api/internal/permalink/abc123?x=1',
+    'url.path': '/api/internal/permalink/abc123',
+    'http.method': 'GET'
+  });
+  assert.equal(JSON.stringify([permalink.name, permalink.attributes]).includes('abc123'), false);
+  assert.equal(permalink.attributes['http.target'], '/api/internal/permalink/[id]?x=1');
+  assert.equal(permalink.attributes['http.method'], 'GET');
+
+  const other = { 'http.target': '/api/diagnose', 'url.path': '/api/internal/permalink' };
+  assert.deepEqual(run('POST', other).attributes, other);
+  assert.doesNotThrow(() => redactPermalinkSpan(undefined));
 });
